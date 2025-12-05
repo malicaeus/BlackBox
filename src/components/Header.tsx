@@ -1,10 +1,8 @@
 import React from 'react';
 import { Shield, Lock } from 'lucide-react';
-import { useShortcut } from '../context/ShortcutContext';
 
 const Header: React.FC = () => {
-  const { registerShortcut } = useShortcut();
-
+  
   return (
     <header className="bg-cyber-dark border-b border-cyber-blue py-4">
       <div className="container mx-auto px-4 flex justify-between items-center">
@@ -16,7 +14,7 @@ const Header: React.FC = () => {
             <h1 className="text-2xl md:text-3xl font-cyber text-cyber-blue">
               BlackBox
             </h1>
-            <p className="text-xs text-cyber-yellow font-cyber">v1.2.0 // CRYPTOGRAPHIC ENGINE</p>
+            <p className="text-xs text-cyber-yellow font-cyber">v1.4.0 // CRYPTOGRAPHIC ENGINE</p>
           </div>
         </div>
         

@@ -1,5 +1,5 @@
-import React, { useState, useRef } from 'react';
-import { Eye, Copy, RefreshCw, Shield, Key, Hash, Download, Settings, Lock, Zap, Database, Globe, FileText, Save } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { Eye, EyeOff, Copy, RefreshCw, Shield, Key, Hash, Download, Settings, Lock, Zap, Database, Globe, FileText, Save } from 'lucide-react';
 
 interface StealthModeProps {
   setIsStealthMode: (isStealthMode: boolean) => void;
@@ -27,6 +27,7 @@ interface GeneratedToken {
 }
 
 const StealthMode: React.FC<StealthModeProps> = ({ setIsStealthMode }) => {
+
   const [tokenType, setTokenType] = useState<'uuid' | 'apikey' | 'custom' | 'password' | 'jwt' | 'hash'>('uuid');
   const [generatedToken, setGeneratedToken] = useState('');
   const [tokenHistory, setTokenHistory] = useState<GeneratedToken[]>([]);
@@ -48,6 +49,85 @@ const StealthMode: React.FC<StealthModeProps> = ({ setIsStealthMode }) => {
     separator: '',
     segments: 1,
   });
+
+  // Obfuscation mode: 'overlay' | 'none' (overlay applies a visual overlay on text only)
+  const [obfuscationMode, setObfuscationMode] = useState<'overlay' | 'none'>(() => {
+    try {
+      const m = localStorage.getItem('blackbox.stealth.mode');
+      if (m === 'overlay' || m === 'none') return m as any;
+    } catch {}
+    return 'overlay';
+  });
+
+  useEffect(() => {
+    try { localStorage.setItem('blackbox.stealth.mode', obfuscationMode); } catch {}
+  }, [obfuscationMode]);
+
+  // Reveal duration in seconds (persisted)
+  const [revealDurationSeconds, setRevealDurationSeconds] = useState<number>(() => {
+    try {
+      const v = localStorage.getItem('blackbox.stealth.revealSeconds');
+      if (v !== null) return Math.max(0, parseInt(v, 10));
+    } catch {}
+    return 5;
+  });
+
+  useEffect(() => {
+    try { localStorage.setItem('blackbox.stealth.revealSeconds', String(revealDurationSeconds)); } catch {}
+  }, [revealDurationSeconds]);
+
+  // Reveal state: single token, batch tokens by index, and history items by id
+  const [revealSingle, setRevealSingle] = useState(false);
+  const [revealedBatch, setRevealedBatch] = useState<Record<string, boolean>>({});
+  const [revealedHistory, setRevealedHistory] = useState<Record<string, boolean>>({});
+  const revealTimers = useRef<Record<string, number>>({});
+
+  const clearRevealTimer = (key: string) => {
+    const id = revealTimers.current[key];
+    if (id) {
+      clearTimeout(id);
+      delete revealTimers.current[key];
+    }
+  };
+
+  const revealWithTimeout = (key: string, setter: (prev: any) => any, duration?: number) => {
+    clearRevealTimer(key);
+    const d = (typeof duration !== 'undefined' ? duration : revealDurationSeconds * 1000); // Default duration
+    setter((prev: any) => ({ ...prev, [key]: true })); // Set the key to true
+    // If d === 0 => 'until hide' (no timeout)
+    if (d === 0) return; // Exit if duration is 0
+    revealTimers.current[key] = window.setTimeout(() => { // Schedule timeout
+      setter((prev: any) => {
+        const copy = { ...prev };
+        delete copy[key];
+        return copy;
+      });
+      delete revealTimers.current[key];
+    }, d) as unknown as number; // Clear timer after duration
+  };
+
+  const maskString = (s: string) => {
+    if (!s) return '';
+    const len = Math.min(Math.max(4, Math.floor(s.length / 2)), 12);
+    return '•'.repeat(len);
+  };
+
+  const toggleRevealSingle = (duration?: number) => {
+    const key = 'single';
+    if (revealSingle) {
+      clearRevealTimer(key);
+      setRevealSingle(false);
+      return;
+    }
+    clearRevealTimer(key);
+    setRevealSingle(true);
+    const d = (typeof duration !== 'undefined' ? duration : revealDurationSeconds * 1000);
+    if (d === 0) return; // until hide -> do not set timeout
+    revealTimers.current[key] = window.setTimeout(() => {
+      setRevealSingle(false);
+      delete revealTimers.current[key];
+    }, d) as unknown as number;
+  };
 
   const generateUUID = () => {
     const uuid = crypto.randomUUID();
@@ -187,10 +267,17 @@ const StealthMode: React.FC<StealthModeProps> = ({ setIsStealthMode }) => {
     }));
     
     setTokenHistory(prev => [...newTokens, ...prev].slice(0, 50)); // Keep last 50
+    // reset reveal states on new generation
+    setRevealSingle(false);
+    setRevealedBatch({});
   };
 
   const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
+    try {
+      navigator.clipboard.writeText(text);
+    } catch (err) {
+      console.error('Copy failed', err);
+    }
   };
 
   const exportTokens = (format: 'json' | 'csv' | 'txt') => {
@@ -233,7 +320,13 @@ const StealthMode: React.FC<StealthModeProps> = ({ setIsStealthMode }) => {
   };
 
   const clearHistory = () => {
+    // clear any reveal timers for history items
+    tokenHistory.forEach(t => clearRevealTimer(t.id));
     setTokenHistory([]);
+    // hide history panel when emptied
+    setShowHistory(false);
+    // reset revealed history state
+    setRevealedHistory({});
   };
 
   const importSettings = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -246,6 +339,15 @@ const StealthMode: React.FC<StealthModeProps> = ({ setIsStealthMode }) => {
           if (imported.options) {
             setOptions(imported.options);
           }
+          if (imported.obfuscationMode) {
+            if (imported.obfuscationMode === 'overlay' || imported.obfuscationMode === 'none') {
+              setObfuscationMode(imported.obfuscationMode);
+            }
+          }
+          if (typeof imported.revealDurationSeconds !== 'undefined') {
+            const v = Number(imported.revealDurationSeconds);
+            if (!Number.isNaN(v) && v >= 0) setRevealDurationSeconds(v);
+          }
         } catch (error) {
           console.error('Failed to import settings:', error);
         }
@@ -256,11 +358,14 @@ const StealthMode: React.FC<StealthModeProps> = ({ setIsStealthMode }) => {
 
   const exportSettings = () => {
     const settings = {
-      version: '1.0',
+      version: '1.4.0',
       exported: new Date().toISOString(),
       options: options,
       tokenType: tokenType
     };
+    // include stealth settings
+    (settings as any).obfuscationMode = obfuscationMode;
+    (settings as any).revealDurationSeconds = revealDurationSeconds;
     
     const blob = new Blob([JSON.stringify(settings, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -288,8 +393,11 @@ const StealthMode: React.FC<StealthModeProps> = ({ setIsStealthMode }) => {
                 <Database className="w-4 h-4 mr-1" />
                 <span className="font-cyber">HISTORY ({tokenHistory.length})</span>
               </button>
-              <button 
-                onClick={() => setIsStealthMode(false)}
+              <button
+                onClick={() => {
+                  try { localStorage.setItem('blackbox.stealth.enabled', 'false'); } catch {}
+                  setIsStealthMode(false);
+                }}
                 className="flex items-center text-cyber-purple hover:text-cyber-blue transition-colors duration-300"
                 title="Exit stealth mode (Ctrl+Alt+S)"
               >
@@ -526,13 +634,45 @@ const StealthMode: React.FC<StealthModeProps> = ({ setIsStealthMode }) => {
                   {/* Single Token Output */}
                   {generatedToken && (
                     <div className="relative mb-4">
-                      <div className="bg-cyber-black border border-cyber-green p-4 font-mono break-all">
-                        {generatedToken}
+                      <div className="bg-cyber-black border border-cyber-green p-4 font-mono break-all relative">
+                        <span className="block relative">
+                          <span className="break-all">{(obfuscationMode === 'overlay' && !revealSingle) ? maskString(generatedToken) : generatedToken}</span>
+                          {obfuscationMode === 'overlay' && !revealSingle && (
+                            <span
+                              aria-hidden
+                              style={{
+                                position: 'absolute',
+                                inset: 0,
+                                backgroundImage: 'linear-gradient(90deg, rgba(0,0,0,0.18) 0 2px, transparent 2px), linear-gradient(rgba(255,255,255,0.03) 0 1px, transparent 1px)',
+                                backgroundSize: '6px 6px, 12px 12px',
+                                mixBlendMode: 'overlay',
+                                pointerEvents: 'none'
+                              }}
+                            />
+                          )}
+                        </span>
                       </div>
+                      {obfuscationMode === 'overlay' && (
+                        <button
+                          onClick={() => toggleRevealSingle()}
+                          className="absolute top-2 right-10 text-cyber-blue hover:text-cyber-purple transition-colors duration-300"
+                          title={revealSingle ? 'Hide' : 'Reveal'}
+                          aria-pressed={revealSingle}
+                        >
+                          {revealSingle ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                        </button>
+                      )}
                       <button
-                        onClick={() => copyToClipboard(generatedToken)}
-                        className="absolute top-2 right-2 text-cyber-blue hover:text-cyber-purple transition-colors duration-300"
-                        title="Copy to clipboard"
+                        onClick={() => {
+                          if (obfuscationMode === 'overlay' && !revealSingle) {
+                            toggleRevealSingle();
+                            return;
+                          }
+                          copyToClipboard(generatedToken);
+                        }}
+                        className={`absolute top-2 right-2 text-cyber-blue hover:text-cyber-purple transition-colors duration-300 ${obfuscationMode === 'overlay' && !revealSingle ? 'opacity-60 cursor-not-allowed' : ''}`}
+                        title={obfuscationMode === 'overlay' && !revealSingle ? 'Reveal to copy' : 'Copy to clipboard'}
+                        aria-disabled={obfuscationMode === 'overlay' && !revealSingle}
                       >
                         <Copy className="w-5 h-5" />
                       </button>
@@ -542,30 +682,94 @@ const StealthMode: React.FC<StealthModeProps> = ({ setIsStealthMode }) => {
                   {/* Batch Tokens Output */}
                   {batchTokens.length > 0 && (
                     <div className="mb-4">
-                      <div className="flex justify-between items-center mb-2">
+                        <div className="flex justify-between items-center mb-2">
                         <span className="font-cyber text-cyber-blue">GENERATED TOKENS ({batchTokens.length})</span>
                         <div className="flex space-x-2">
                           <button
-                            onClick={() => copyToClipboard(batchTokens.join('\n'))}
+                            onClick={() => {
+                              if (obfuscationMode === 'overlay') {
+                                // reveal all temporarily
+                                batchTokens.forEach((_, idx) => revealWithTimeout(String(idx), setRevealedBatch));
+                                return;
+                              }
+                              copyToClipboard(batchTokens.join('\n'));
+                            }}
                             className="text-cyber-blue hover:text-cyber-purple transition-colors duration-300"
-                            title="Copy all"
+                            title={obfuscationMode === 'overlay' ? 'Reveal items' : 'Copy all'}
                           >
                             <Copy className="w-4 h-4" />
                           </button>
                         </div>
                       </div>
                       <div className="bg-cyber-black border border-cyber-green p-4 max-h-64 overflow-y-auto">
-                        {batchTokens.map((token, index) => (
-                          <div key={index} className="font-mono text-sm mb-1 flex justify-between items-center">
-                            <span className="break-all">{token}</span>
-                            <button
-                              onClick={() => copyToClipboard(token)}
-                              className="ml-2 text-cyber-blue hover:text-cyber-purple transition-colors duration-300"
-                            >
-                              <Copy className="w-3 h-3" />
-                            </button>
-                          </div>
-                        ))}
+                        {batchTokens.map((token, index) => {
+                          const key = String(index);
+                          const isRevealed = obfuscationMode === 'none' || !!revealedBatch[key];
+                          return (
+                            <div key={index} className="font-mono text-sm mb-1 flex justify-between items-center">
+                              <span className="break-all relative block w-full">
+                                <span className="inline-block break-all">{isRevealed ? token : maskString(token)}</span>
+                                {obfuscationMode === 'overlay' && !isRevealed && (
+                                  <span
+                                    aria-hidden
+                                    style={{
+                                      position: 'absolute',
+                                      left: 0,
+                                      top: 0,
+                                      right: 0,
+                                      bottom: 0,
+                                      backgroundImage: 'linear-gradient(90deg, rgba(0,0,0,0.18) 0 2px, transparent 2px)',
+                                      backgroundSize: '6px 6px',
+                                      mixBlendMode: 'overlay',
+                                      pointerEvents: 'none'
+                                    }}
+                                  />
+                                )}
+                              </span>
+                              <div className="flex items-center space-x-2">
+                                {obfuscationMode === 'overlay' ? (
+                                  <>
+                                    <button
+                                      onClick={() => {
+                                        if (isRevealed) {
+                                          clearRevealTimer(key);
+                                          setRevealedBatch(prev => { const copy = { ...prev }; delete copy[key]; return copy; });
+                                          return;
+                                        }
+                                        revealWithTimeout(key, setRevealedBatch);
+                                      }}
+                                      className="text-cyber-blue hover:text-cyber-purple transition-colors duration-300"
+                                      title={isRevealed ? 'Hide' : 'Reveal'}
+                                    >
+                                      {isRevealed ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                                    </button>
+                                    <button
+                                      onClick={() => {
+                                        if (!isRevealed) { revealWithTimeout(key, setRevealedBatch); return; }
+                                        copyToClipboard(token);
+                                      }}
+                                      className={`text-cyber-blue hover:text-cyber-purple transition-colors duration-300 ${!isRevealed ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                      title={!isRevealed ? 'Reveal to copy' : 'Copy'}
+                                      aria-disabled={!isRevealed}
+                                    >
+                                      <Copy className="w-3 h-3" />
+                                    </button>
+                                  </>
+                                ) : (
+                                  <>
+                                    <button
+                                      onClick={() => copyToClipboard(token)}
+                                      className="text-cyber-blue hover:text-cyber-purple transition-colors duration-300"
+                                      title="Copy"
+                                    >
+                                      <Copy className="w-3 h-3" />
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
@@ -614,6 +818,43 @@ const StealthMode: React.FC<StealthModeProps> = ({ setIsStealthMode }) => {
                       <Save className="w-4 h-4 mr-2" />
                       EXPORT SETTINGS
                     </button>
+                        <div className="mt-2 flex flex-col space-y-3">
+                          <div>
+                            <label className="block text-sm font-cyber text-cyber-blue mb-1">Obfuscation Mode</label>
+                            <select
+                              value={obfuscationMode}
+                              onChange={(e) => setObfuscationMode(e.target.value as any)}
+                              className="cyber-input w-full"
+                            >
+                              <option value="overlay">Overlay (text only)</option>
+                              <option value="none">None</option>
+                            </select>
+                          </div>
+                          {obfuscationMode === 'overlay' && (
+                            <div className="flex flex-col sm:flex-row sm:items-center sm:space-x-4 space-y-2 sm:space-y-0">
+                              <div>
+                                <label className="block text-sm font-cyber text-cyber-blue mb-1">Reveal duration (s)</label>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  value={revealDurationSeconds === 0 ? 5 : revealDurationSeconds}
+                                  onChange={(e) => setRevealDurationSeconds(Math.max(1, parseInt(e.target.value || '1', 10)))}
+                                  className="cyber-input w-28"
+                                  hidden={revealDurationSeconds === 0}
+                                />
+                              </div>
+                              <label className="flex items-center space-x-2 text-sm">
+                                <input
+                                  type="checkbox"
+                                  checked={revealDurationSeconds === 0}
+                                  onChange={(e) => setRevealDurationSeconds(e.target.checked ? 0 : 5)}
+                                  className="form-checkbox text-cyber-purple"
+                                />
+                                <span className="font-cyber">Until hide</span>
+                              </label>
+                            </div>
+                          )}
+                        </div>
                     <div>
                       <input
                         type="file"
@@ -682,14 +923,61 @@ const StealthMode: React.FC<StealthModeProps> = ({ setIsStealthMode }) => {
                             </span>
                           </div>
                           <div className="font-mono break-all text-gray-300 mb-1">
-                            {token.value.substring(0, 40)}...
+                            <span className="relative block">
+                              {(() => {
+                                const revealed = obfuscationMode === 'none' || !!revealedHistory[token.id];
+                                return (
+                                  <>
+                                    <span>{revealed ? `${token.value.substring(0, 40)}...` : maskString(token.value)}</span>
+                                    {obfuscationMode === 'overlay' && !revealed && (
+                                      <span
+                                        aria-hidden
+                                        style={{
+                                          position: 'absolute',
+                                          inset: 0,
+                                          backgroundImage: 'linear-gradient(90deg, rgba(0,0,0,0.18) 0 2px, transparent 2px)',
+                                          backgroundSize: '6px 6px',
+                                          mixBlendMode: 'overlay',
+                                          pointerEvents: 'none'
+                                        }}
+                                      />
+                                    )}
+                                  </>
+                                );
+                              })()}
+                            </span>
                           </div>
-                          <button
-                            onClick={() => copyToClipboard(token.value)}
-                            className="text-cyber-blue hover:text-cyber-purple transition-colors duration-300"
-                          >
-                            <Copy className="w-3 h-3" />
-                          </button>
+                          <div className="flex items-center space-x-2">
+                            <button
+                              onClick={() => {
+                                const revealed = !!revealedHistory[token.id];
+                                if (revealed) {
+                                  clearRevealTimer(token.id);
+                                  setRevealedHistory(prev => { const copy = { ...prev }; delete copy[token.id]; return copy; });
+                                  return;
+                                }
+                                revealWithTimeout(token.id, setRevealedHistory);
+                              }}
+                              className="text-cyber-blue hover:text-cyber-purple transition-colors duration-300"
+                              title={!!revealedHistory[token.id] ? 'Hide' : 'Reveal'}
+                            >
+                              {!!revealedHistory[token.id] ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                            </button>
+                            <button
+                              onClick={() => {
+                                if (!(obfuscationMode === 'none' || !!revealedHistory[token.id])) {
+                                  revealWithTimeout(token.id, setRevealedHistory);
+                                  return;
+                                }
+                                copyToClipboard(token.value);
+                              }}
+                              className={`text-cyber-blue hover:text-cyber-purple transition-colors duration-300 ${obfuscationMode === 'overlay' && !revealedHistory[token.id] ? 'opacity-60 cursor-not-allowed' : ''}`}
+                              title={obfuscationMode === 'overlay' && !revealedHistory[token.id] ? 'Reveal to copy' : 'Copy'}
+                              aria-disabled={obfuscationMode === 'overlay' && !revealedHistory[token.id]}
+                            >
+                              <Copy className="w-3 h-3" />
+                            </button>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -700,6 +988,7 @@ const StealthMode: React.FC<StealthModeProps> = ({ setIsStealthMode }) => {
           </div>
         </div>
       </main>
+      {/* Overlay now applied directly on text elements when `obfuscationMode === 'overlay'` */}
     </div>
   );
 };
