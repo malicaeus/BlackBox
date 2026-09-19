@@ -36,16 +36,15 @@ function App() {
 
   return (
     <ShortcutProvider>
-      <div className="min-h-screen flex flex-col bg-cyber-black text-white relative">
-        {/* Scanline effect */}
-        <div className="scanline"></div>
-        
+      <div className="min-h-screen flex flex-col bg-ink text-paper relative">
+        <div className="ambient-field" aria-hidden="true"></div>
+
         {isStealthMode ? (
           <StealthMode setIsStealthMode={setIsStealthMode} />
         ) : (
           <>
             <Header />
-            <main className="flex-grow container mx-auto px-4 py-8">
+            <main className="flex-grow w-full max-w-5xl mx-auto px-4 md:px-6 py-10 md:py-14">
               <BlackBox />
             </main>
             <Footer />

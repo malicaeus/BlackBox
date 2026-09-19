@@ -1,31 +1,30 @@
 import React from 'react';
-import { Shield, Lock } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 
 const Header: React.FC = () => {
-  
   return (
-    <header className="bg-cyber-dark border-b border-cyber-blue py-4">
-      <div className="container mx-auto px-4 flex justify-between items-center">
-        <div className="flex items-center space-x-2">
-          <div className="w-10 h-10 flex items-center justify-center">
-            <Lock className="w-8 h-8 text-cyber-green" />
-          </div>
-          <div>
-            <h1 className="text-2xl md:text-3xl font-cyber text-cyber-blue">
-              BlackBox
-            </h1>
-            <p className="text-xs text-cyber-yellow font-cyber">v1.4.0 // CRYPTOGRAPHIC ENGINE</p>
-          </div>
+    <header className="w-full border-b border-gold/10">
+      <div className="w-full max-w-5xl mx-auto px-4 md:px-6 py-6 flex flex-col items-center text-center gap-3">
+        <div className="flex items-center gap-2 text-gold/70">
+          <span className="h-px w-8 bg-gold/30" />
+          <span className="label-gold">Chiffrement de bout en bout</span>
+          <span className="h-px w-8 bg-gold/30" />
         </div>
-        
-        <div className="flex items-center">
-          <div 
-            className="flex items-center space-x-2 bg-cyber-dark border border-cyber-red px-3 py-2 text-sm"
-            title="Press Ctrl+Alt+S to toggle stealth mode"
-          >
-            <Shield className="w-4 h-4 text-cyber-red" />
-            <span className="hidden sm:inline text-cyber-red font-cyber">CTRL+ALT+S: STEALTH MODE</span>
-          </div>
+
+        <h1 className="font-display text-4xl md:text-5xl tracking-tight text-paper">
+          Black<span className="italic text-gold">Box</span>
+        </h1>
+
+        <p className="max-w-md text-sm text-paper-dim font-body">
+          Un coffre-fort cryptographique multi-algorithmes, entièrement exécuté dans votre navigateur.
+        </p>
+
+        <div
+          className="glass-chip mt-1"
+          title="Raccourci : Ctrl+Alt+S pour activer le mode furtif"
+        >
+          <ShieldCheck className="w-3.5 h-3.5 text-gold" />
+          <span>Mode furtif — Ctrl + Alt + S</span>
         </div>
       </div>
     </header>

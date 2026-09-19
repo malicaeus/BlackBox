@@ -358,7 +358,7 @@ const StealthMode: React.FC<StealthModeProps> = ({ setIsStealthMode }) => {
 
   const exportSettings = () => {
     const settings = {
-      version: '1.4.0',
+      version: '2.0.0',
       exported: new Date().toISOString(),
       options: options,
       tokenType: tokenType

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Lock, Unlock, RefreshCw, Copy, ArrowRight } from 'lucide-react';
+import { Lock, Unlock, RefreshCw, Copy, Check, ArrowRight } from 'lucide-react';
 import * as cryptoService from '../services/crypto';
 import { Algorithm } from '../types/crypto';
 
@@ -10,12 +10,18 @@ interface EncryptorProps {
   setOutputText: (text: string) => void;
   isEncrypting: boolean;
   setIsEncrypting: (isEncrypting: boolean) => void;
-  onSubmit: () => void;
   isProcessing: boolean;
+  setIsProcessing: (isProcessing: boolean) => void;
   encryptionKey: string;
   setEncryptionKey: (key: string) => void;
   selectedAlgorithm: Algorithm;
 }
+
+// Keeps the processing state visible long enough for the visualizer to
+// actually show something, even when the underlying WebCrypto call
+// resolves in a handful of milliseconds. The call itself is never delayed
+// or faked — only the minimum time the UI reports "processing" is floored.
+const MIN_VISIBLE_PROCESSING_MS = 650;
 
 const Encryptor: React.FC<EncryptorProps> = ({
   inputText,
@@ -25,37 +31,50 @@ const Encryptor: React.FC<EncryptorProps> = ({
   isEncrypting,
   setIsEncrypting,
   isProcessing,
+  setIsProcessing,
   encryptionKey,
   setEncryptionKey,
   selectedAlgorithm
 }) => {
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const handleProcess = async () => {
-    if (!inputText || !encryptionKey) return;
-    
+    if (!inputText || !encryptionKey || isProcessing) return;
+
     setError(null);
     setOutputText('');
-    
+    setIsProcessing(true);
+
+    const startedAt = Date.now();
+
     try {
       const result = isEncrypting
         ? await cryptoService.encrypt(inputText, encryptionKey, selectedAlgorithm)
         : await cryptoService.decrypt(inputText, encryptionKey, selectedAlgorithm);
-      
+
       if (!result.success || !result.result) {
-        throw new Error(result.error || 'Operation failed');
+        throw new Error(result.error || "Échec de l'opération");
       }
-      
+
+      const elapsed = Date.now() - startedAt;
+      if (elapsed < MIN_VISIBLE_PROCESSING_MS) {
+        await new Promise((resolve) => setTimeout(resolve, MIN_VISIBLE_PROCESSING_MS - elapsed));
+      }
+
       setOutputText(result.result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Operation failed');
+      setError(err instanceof Error ? err.message : "Échec de l'opération");
+    } finally {
+      setIsProcessing(false);
     }
   };
 
   const handleCopyToClipboard = () => {
-    if (outputText) {
-      navigator.clipboard.writeText(outputText);
-    }
+    if (!outputText) return;
+    navigator.clipboard.writeText(outputText);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
   };
 
   // Calculate password strength
@@ -65,40 +84,32 @@ const Encryptor: React.FC<EncryptorProps> = ({
     label: string;
   } => {
     let score = 0;
-    
-    // Length check (weighted more heavily)
+
     if (password.length >= 20) score += 5;
     else if (password.length >= 16) score += 4;
     else if (password.length >= 12) score += 3;
     else if (password.length >= 8) score += 2;
     else if (password.length >= 6) score += 1;
-    
-    // Character variety checks
+
     if (/[A-Z]/.test(password)) score += 2;
     if (/[a-z]/.test(password)) score += 2;
     if (/[0-9]/.test(password)) score += 2;
     if (/[^A-Za-z0-9]/.test(password)) score += 2;
-    
-    // Advanced character checks
-    if (/[!@#$%^&*()_+={}\[\]|\\:";'<>?,.\/~`]/.test(password)) score += 2; // Special symbols
-    if (/[À-ÿ]/.test(password)) score += 1; // Accented characters
-    if (password.length >= 24) score += 2; // Extra length bonus
-    if (password.length >= 32) score += 2; // Exceptional length bonus
-    
-    // Pattern and security checks (bonuses)
-    if (!/(.)\1{2,}/.test(password)) score += 2; // No repeated characters (3+)
-    if (!/(.)\1/.test(password)) score += 1; // No repeated characters (2+)
-    
-    // Mixed case within words (increases entropy)
+
+    if (/[!@#$%^&*()_+={}\[\]|\\:";'<>?,.\/~`]/.test(password)) score += 2;
+    if (/[À-ÿ]/.test(password)) score += 1;
+    if (password.length >= 24) score += 2;
+    if (password.length >= 32) score += 2;
+
+    if (!/(.)\1{2,}/.test(password)) score += 2;
+    if (!/(.)\1/.test(password)) score += 1;
+
     if (/[a-z].*[A-Z]|[A-Z].*[a-z]/.test(password) && password.length >= 8) score += 2;
-    
-    // Numbers not at the end (better distribution)
+
     if (/[0-9]/.test(password) && !/\d+$/.test(password)) score += 1;
-    
-    // Multiple character types mixed throughout
+
     if (/(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9])/.test(password)) score += 3;
-    
-    // Character diversity bonus (4+ different character types)
+
     const charTypes = [
       /[a-z]/.test(password),
       /[A-Z]/.test(password),
@@ -107,106 +118,96 @@ const Encryptor: React.FC<EncryptorProps> = ({
       /[À-ÿ]/.test(password)
     ].filter(Boolean).length;
     if (charTypes >= 4) score += 2;
-    
-    // SECURITY PENALTIES (these reduce the score)
-    
-    // Sequential patterns check (abc, 123, etc.) - PENALTY
+
     const hasSequential = /(?:abc|bcd|cde|def|efg|fgh|ghi|hij|ijk|jkl|klm|lmn|mno|nop|opq|pqr|qrs|rst|stu|tuv|uvw|vwx|wxy|xyz|123|234|345|456|567|678|789|012|987|876|765|654|543|432|321|210)/i.test(password);
     if (hasSequential) score -= 4;
-    
-    // Common patterns check (password variations, etc.) - PENALTY
+
     const commonPatterns = /(?:password|passwd|pass|123456|654321|qwerty|azerty|admin|login|welcome|letmein|monkey|dragon|master|shadow|abc123|123abc|password123|admin123|root|user|guest|test|demo|sample|example|default|temp|temporary)/i;
     if (commonPatterns.test(password)) score -= 6;
-    
-    // Keyboard patterns check (qwerty, asdf, etc.) - PENALTY
+
     const keyboardPatterns = /(?:qwer|wert|erty|rtyu|tyui|yuio|uiop|asdf|sdfg|dfgh|fghj|ghjk|hjkl|zxcv|xcvb|cvbn|vbnm|1234|2345|3456|4567|5678|6789|7890|0987|9876|8765|7654|6543|5432|4321|3210)/i;
     if (keyboardPatterns.test(password)) score -= 4;
-    
-    // Date patterns check (19xx, 20xx, dd/mm, mm/dd) - PENALTY
+
     const datePatterns = /(?:19\d{2}|20\d{2}|21\d{2}|\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}|\d{8})/;
     if (datePatterns.test(password)) score -= 3;
-    
-    // Phone number patterns - PENALTY
+
     const phonePatterns = /(?:\d{10}|\d{3}[-.\s]?\d{3}[-.\s]?\d{4}|\+\d{1,3}[-.\s]?\d{3,4}[-.\s]?\d{3,4}[-.\s]?\d{3,4})/;
     if (phonePatterns.test(password)) score -= 3;
-    
-    // Repetitive patterns - PENALTY
+
     const repetitivePatterns = /(.{2,})\1{2,}/;
     if (repetitivePatterns.test(password)) score -= 3;
-    
-    // All same case - PENALTY
+
     if (password === password.toLowerCase() || password === password.toUpperCase()) {
       if (password.length > 6) score -= 2;
     }
-    
-    // Only numbers or only letters - PENALTY
+
     if (/^\d+$/.test(password) || /^[a-zA-Z]+$/i.test(password)) {
       if (password.length > 6) score -= 3;
     }
-    
-    // Personal info patterns (name-like, email-like) - PENALTY
+
     const personalPatterns = /(?:john|jane|mike|sarah|david|maria|alex|chris|admin|user|guest|[a-z]+\d{1,4}$|^\d{1,4}[a-z]+)/i;
     if (personalPatterns.test(password)) score -= 2;
-    
-    // Ensure minimum score
+
     score = Math.max(0, score);
-    
-    // Apply length penalty for very short passwords
+
     if (password.length < 6) score = Math.max(0, score - 5);
     if (password.length < 4) score = 0;
-    
-    // Return score with corresponding color and label
+
     switch (true) {
       case score === 0:
-        return { score, color: '#8B0000', label: 'VERY WEAK' };
+        return { score, color: '#8f4a43', label: 'Très faible' };
       case score <= 3:
-        return { score, color: '#FF073A', label: 'WEAK' };
+        return { score, color: '#b56f66', label: 'Faible' };
       case score <= 6:
-        return { score, color: '#FF4500', label: 'POOR' };
+        return { score, color: '#c08464', label: 'Médiocre' };
       case score <= 10:
-        return { score, color: '#FF8C00', label: 'FAIR' };
+        return { score, color: '#cd9c6a', label: 'Correcte' };
       case score <= 14:
-        return { score, color: '#FFD700', label: 'MODERATE' };
+        return { score, color: '#d9c08b', label: 'Modérée' };
       case score <= 18:
-        return { score, color: '#9ACD32', label: 'GOOD' };
+        return { score, color: '#c3c084', label: 'Bonne' };
       case score <= 22:
-        return { score, color: '#39FF14', label: 'STRONG' };
+        return { score, color: '#a9bf8d', label: 'Forte' };
       case score <= 26:
-        return { score, color: '#00FF7F', label: 'VERY STRONG' };
+        return { score, color: '#93aa8d', label: 'Très forte' };
       default:
-        return { score, color: '#0AFFFF', label: 'EXCEPTIONAL' };
+        return { score, color: '#c9a96e', label: 'Exceptionnelle' };
     }
   };
 
   const strength = calculatePasswordStrength(encryptionKey);
   const strengthSegments = 7;
   const activeSegments = Math.ceil((strength.score / 30) * strengthSegments);
-  
+
   return (
-    <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <div className="flex items-center space-x-2">
+    <div className="space-y-5">
+      <div className="flex justify-center">
+        <div className="inline-flex items-center rounded-lg border border-gold/20 bg-white/[0.02] p-1 gap-1">
           <button
-            className={`cyberpunk-button ${isEncrypting ? 'bg-cyber-dark' : 'bg-transparent'}`}
+            className={`flex items-center gap-1.5 rounded-md px-4 py-2 font-body text-xs font-medium uppercase tracking-[0.12em] transition-all duration-300 ${
+              isEncrypting ? 'bg-gold text-ink' : 'text-paper-dim hover:text-paper'
+            }`}
             onClick={() => setIsEncrypting(true)}
           >
-            <Lock className="w-4 h-4 mr-1 inline" />
-            ENCRYPT
+            <Lock className="w-3.5 h-3.5" />
+            Chiffrer
           </button>
           <button
-            className={`cyberpunk-button ${!isEncrypting ? 'bg-cyber-dark' : 'bg-transparent'}`}
+            className={`flex items-center gap-1.5 rounded-md px-4 py-2 font-body text-xs font-medium uppercase tracking-[0.12em] transition-all duration-300 ${
+              !isEncrypting ? 'bg-gold text-ink' : 'text-paper-dim hover:text-paper'
+            }`}
             onClick={() => setIsEncrypting(false)}
           >
-            <Unlock className="w-4 h-4 mr-1 inline" />
-            DECRYPT
+            <Unlock className="w-3.5 h-3.5" />
+            Déchiffrer
           </button>
         </div>
       </div>
-      
+
       <div className="space-y-4">
         <div>
-          <label className="block text-sm font-cyber text-cyber-blue mb-1">
-            ENCRYPTION KEY
+          <label className="block text-[0.68rem] uppercase tracking-[0.14em] text-gold-dim mb-1.5">
+            Clé de chiffrement
           </label>
           <div className="space-y-2">
             <input
@@ -214,10 +215,10 @@ const Encryptor: React.FC<EncryptorProps> = ({
               value={encryptionKey}
               onChange={(e) => setEncryptionKey(e.target.value)}
               className="cyber-input"
-              placeholder="Enter encryption key"
+              placeholder="Saisissez votre clé"
             />
             {encryptionKey && (
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="flex justify-between items-center">
                   <div className="flex-1 grid grid-cols-7 gap-1">
                     {Array.from({ length: strengthSegments }).map((_, i) => (
@@ -225,74 +226,76 @@ const Encryptor: React.FC<EncryptorProps> = ({
                         key={i}
                         className="h-1 rounded-full transition-all duration-300"
                         style={{
-                          backgroundColor: i < activeSegments ? strength.color : 'rgba(255, 255, 255, 0.1)'
+                          backgroundColor: i < activeSegments ? strength.color : 'rgba(255, 255, 255, 0.08)'
                         }}
                       />
                     ))}
                   </div>
-                  <span 
-                    className="ml-3 text-xs font-cyber"
+                  <span
+                    className="ml-3 text-[0.68rem] uppercase tracking-[0.1em]"
                     style={{ color: strength.color }}
                   >
                     {strength.label}
                   </span>
                 </div>
-                <div className="text-xs text-gray-500 font-cyber">
-                  {strength.score < 4 && 'TIP: USE UPPERCASE, LOWERCASE, NUMBERS, AND SYMBOLS'}
-                </div>
+                {strength.score < 4 && (
+                  <div className="text-[0.68rem] text-paper-dim/70">
+                    Astuce&nbsp;: mélangez majuscules, minuscules, chiffres et symboles.
+                  </div>
+                )}
               </div>
             )}
           </div>
         </div>
-        
+
         <div>
-          <label className="block text-sm font-cyber text-cyber-blue mb-1">
-            {isEncrypting ? 'PLAINTEXT INPUT' : 'ENCRYPTED INPUT'}
+          <label className="block text-[0.68rem] uppercase tracking-[0.14em] text-gold-dim mb-1.5">
+            {isEncrypting ? 'Texte en clair' : 'Texte chiffré'}
           </label>
           <textarea
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
-            className="cyber-input h-32 resize-none"
-            placeholder={isEncrypting ? "Enter text to encrypt..." : "Enter text to decrypt..."}
+            className="cyber-input h-32 resize-none font-data text-sm"
+            placeholder={isEncrypting ? 'Saisissez le texte à chiffrer…' : 'Collez le texte à déchiffrer…'}
           />
         </div>
-        
+
         {error && (
-          <div className="text-cyber-red font-cyber text-sm p-2 border border-cyber-red">
+          <div className="rounded-lg border border-cyber-red/40 bg-cyber-red/10 px-3 py-2 text-sm text-cyber-red">
             {error}
           </div>
         )}
-        
-        <div className="flex justify-center">
+
+        <div className="flex justify-center pt-1">
           <button
-            className="cyberpunk-button flex items-center"
+            className="btn-primary min-w-[10rem]"
             onClick={handleProcess}
             disabled={isProcessing || !inputText || !encryptionKey}
           >
             {isProcessing ? (
-              <RefreshCw className="w-5 h-5 mr-2 animate-spin" />
+              <RefreshCw className="w-4 h-4 animate-spin" />
             ) : (
-              <ArrowRight className="w-5 h-5 mr-2" />
+              <ArrowRight className="w-4 h-4" />
             )}
-            {isEncrypting ? 'ENCRYPT' : 'DECRYPT'}
+            {isEncrypting ? 'Chiffrer' : 'Déchiffrer'}
           </button>
         </div>
-        
+
         {outputText && (
-          <div>
-            <div className="flex justify-between items-center">
-              <label className="block text-sm font-cyber text-cyber-green mb-1">
-                {isEncrypting ? 'ENCRYPTED OUTPUT' : 'DECRYPTED OUTPUT'}
+          <div className="animate-fade-up">
+            <div className="flex justify-between items-center mb-1.5">
+              <label className="text-[0.68rem] uppercase tracking-[0.14em] text-gold-dim">
+                {isEncrypting ? 'Résultat chiffré' : 'Résultat déchiffré'}
               </label>
               <button
                 onClick={handleCopyToClipboard}
-                className="text-cyber-yellow hover:text-cyber-blue transition-colors duration-200"
-                title="Copy to clipboard"
+                className="text-paper-dim hover:text-gold transition-colors duration-200"
+                title="Copier dans le presse-papiers"
               >
-                <Copy className="w-4 h-4" />
+                {copied ? <Check className="w-4 h-4 text-cyber-green" /> : <Copy className="w-4 h-4" />}
               </button>
             </div>
-            <div className="bg-cyber-black border border-cyber-green p-3 font-cyber text-cyber-green overflow-x-auto">
+            <div className="rounded-lg border border-gold/15 bg-white/[0.02] p-3 font-data text-sm text-paper break-all overflow-x-auto">
               {outputText}
             </div>
           </div>

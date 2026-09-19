@@ -1,5 +1,5 @@
 import React from 'react';
-import { Shield, Cpu, Lock, Fingerprint } from 'lucide-react';
+import { ShieldCheck, Waves, Orbit, Fingerprint } from 'lucide-react';
 import { Algorithm } from '../types/crypto';
 
 interface AlgorithmSelectorProps {
@@ -7,55 +7,44 @@ interface AlgorithmSelectorProps {
   setSelectedAlgorithm: (algorithm: Algorithm) => void;
 }
 
+const algorithms: {
+  id: Algorithm;
+  name: string;
+  tagline: string;
+  icon: React.ElementType;
+}[] = [
+  { id: 'aes', name: 'AES-256', tagline: 'Norme industrielle', icon: ShieldCheck },
+  { id: 'chacha', name: 'ChaCha20', tagline: 'Haute performance', icon: Waves },
+  { id: 'kyber', name: 'Kyber', tagline: 'Post-quantique', icon: Orbit },
+  { id: 'custom', name: 'Custom', tagline: 'Hybride propriétaire', icon: Fingerprint },
+];
+
 const AlgorithmSelector: React.FC<AlgorithmSelectorProps> = ({
   selectedAlgorithm,
   setSelectedAlgorithm
 }) => {
   return (
     <div className="grid grid-cols-2 gap-3">
-      <div 
-        className={`algo-selector ${selectedAlgorithm === 'aes' ? 'active' : ''}`}
-        onClick={() => setSelectedAlgorithm('aes')}
-      >
-        <div className="flex flex-col items-center text-center">
-          <Lock className={`w-8 h-8 mb-2 ${selectedAlgorithm === 'aes' ? 'text-cyber-blue' : 'text-gray-400'}`} />
-          <h3 className={`font-cyber ${selectedAlgorithm === 'aes' ? 'text-cyber-blue' : 'text-gray-400'}`}>AES-256</h3>
-          <p className="text-xs mt-1 text-gray-500">Industry Standard</p>
-        </div>
-      </div>
-      
-      <div 
-        className={`algo-selector ${selectedAlgorithm === 'chacha' ? 'active' : ''}`}
-        onClick={() => setSelectedAlgorithm('chacha')}
-      >
-        <div className="flex flex-col items-center text-center">
-          <Shield className={`w-8 h-8 mb-2 ${selectedAlgorithm === 'chacha' ? 'text-cyber-blue' : 'text-gray-400'}`} />
-          <h3 className={`font-cyber ${selectedAlgorithm === 'chacha' ? 'text-cyber-blue' : 'text-gray-400'}`}>ChaCha20</h3>
-          <p className="text-xs mt-1 text-gray-500">High Performance</p>
-        </div>
-      </div>
-      
-      <div 
-        className={`algo-selector ${selectedAlgorithm === 'kyber' ? 'active' : ''}`}
-        onClick={() => setSelectedAlgorithm('kyber')}
-      >
-        <div className="flex flex-col items-center text-center">
-          <Cpu className={`w-8 h-8 mb-2 ${selectedAlgorithm === 'kyber' ? 'text-cyber-blue' : 'text-gray-400'}`} />
-          <h3 className={`font-cyber ${selectedAlgorithm === 'kyber' ? 'text-cyber-blue' : 'text-gray-400'}`}>Kyber</h3>
-          <p className="text-xs mt-1 text-gray-500">Post-Quantum</p>
-        </div>
-      </div>
-      
-      <div 
-        className={`algo-selector ${selectedAlgorithm === 'custom' ? 'active' : ''}`}
-        onClick={() => setSelectedAlgorithm('custom')}
-      >
-        <div className="flex flex-col items-center text-center">
-          <Fingerprint className={`w-8 h-8 mb-2 ${selectedAlgorithm === 'custom' ? 'text-cyber-blue' : 'text-gray-400'}`} />
-          <h3 className={`font-cyber ${selectedAlgorithm === 'custom' ? 'text-cyber-blue' : 'text-gray-400'}`}>Custom</h3>
-          <p className="text-xs mt-1 text-gray-500">Proprietary Blend</p>
-        </div>
-      </div>
+      {algorithms.map(({ id, name, tagline, icon: Icon }) => {
+        const active = selectedAlgorithm === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setSelectedAlgorithm(id)}
+            className={`algo-selector text-center focus:outline-none focus-visible:ring-1 focus-visible:ring-gold/70 ${active ? 'active' : ''}`}
+            aria-pressed={active}
+          >
+            <div className="flex flex-col items-center gap-2">
+              <Icon className={`w-6 h-6 transition-colors duration-300 ${active ? 'text-gold' : 'text-paper-dim'}`} />
+              <h3 className={`font-display text-lg transition-colors duration-300 ${active ? 'text-paper' : 'text-paper-dim'}`}>
+                {name}
+              </h3>
+              <p className="text-[0.68rem] uppercase tracking-[0.12em] text-paper-dim/70">{tagline}</p>
+            </div>
+          </button>
+        );
+      })}
     </div>
   );
 };

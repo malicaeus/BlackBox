@@ -4,39 +4,59 @@ export default {
   theme: {
     extend: {
       colors: {
-        'cyber-black': '#121212',
-        'cyber-dark': '#1a1a1a',
-        'cyber-blue': '#0AFFFF',
-        'cyber-purple': '#BA01FF',
-        'cyber-green': '#39FF14',
-        'cyber-yellow': '#FFD700',
-        'cyber-red': '#FF073A',
-        'cyber-pink': '#FF00F5',
+        // Legacy token names are preserved so every component (including
+        // StealthMode) inherits the new identity without a rewrite —
+        // only the values changed, from neon cyberpunk to warm gold/glass.
+        'cyber-black': '#0b0a09',   // page ink
+        'cyber-dark': '#161310',    // solid panel fallback (non-glass contexts)
+        'cyber-blue': '#c9a96e',    // primary accent — gold
+        'cyber-purple': '#a998ae',  // secondary accent — muted plum
+        'cyber-green': '#93aa8d',   // success — sage
+        'cyber-yellow': '#d9c08b',  // highlight — champagne
+        'cyber-red': '#b56f66',     // error — rosewood
+        'cyber-pink': '#c7a189',    // rare accent — terracotta
+
+        ink: '#0b0a09',
+        'ink-soft': '#141210',
+        paper: '#f4efe4',
+        'paper-dim': '#a89f8f',
+        gold: {
+          DEFAULT: '#c9a96e',
+          soft: '#e4d3a4',
+          dim: '#8a774f',
+        },
       },
       fontFamily: {
-        'cyber': ['Share Tech Mono', 'monospace'],
-        'display': ['Rajdhani', 'sans-serif'],
-        'body': ['Inter', 'sans-serif'],
+        'display': ['"Cormorant Garamond"', 'ui-serif', 'Georgia', 'serif'],
+        'body': ['Inter', 'ui-sans-serif', 'sans-serif'],
+        'cyber': ['Inter', 'ui-sans-serif', 'sans-serif'],
+        'data': ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+      },
+      borderRadius: {
+        'xl2': '1.25rem',
+      },
+      boxShadow: {
+        glass: '0 1px 0 0 rgba(255,255,255,0.04) inset, 0 20px 60px -20px rgba(0,0,0,0.6)',
+        'glow-gold': '0 0 40px -8px rgba(201,169,110,0.35)',
       },
       animation: {
-        'glitch': 'glitch 1s linear infinite',
-        'scanline': 'scanline 8s linear infinite',
-        'pulse-glow': 'pulse-glow 2s ease-in-out infinite',
+        'fade-up': 'fade-up 0.7s cubic-bezier(0.16,1,0.3,1) both',
+        'pulse-soft': 'pulse-soft 2.6s ease-in-out infinite',
+        'drift': 'drift 18s ease-in-out infinite',
       },
       keyframes: {
-        'glitch': {
-          '0%, 100%': { transform: 'translate(0)' },
-          '33%': { transform: 'translate(-5px, 2px)' },
-          '66%': { transform: 'translate(5px, -2px)' },
+        'fade-up': {
+          '0%': { opacity: 0, transform: 'translateY(10px)' },
+          '100%': { opacity: 1, transform: 'translateY(0)' },
         },
-        'scanline': {
-          '0%': { transform: 'translateY(-100%)' },
-          '100%': { transform: 'translateY(100%)' },
+        'pulse-soft': {
+          '0%, 100%': { opacity: 0.55 },
+          '50%': { opacity: 1 },
         },
-        'pulse-glow': {
-          '0%, 100%': { opacity: 1 },
-          '50%': { opacity: 0.6 },
-        }
+        'drift': {
+          '0%, 100%': { transform: 'translate(0, 0)' },
+          '50%': { transform: 'translate(2%, -2%)' },
+        },
       },
     },
   },

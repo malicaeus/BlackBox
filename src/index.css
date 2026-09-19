@@ -3,83 +3,139 @@
 @tailwind utilities;
 
 @layer base {
-  body {
-    @apply bg-cyber-black text-white font-body;
+  html {
+    @apply antialiased;
   }
+
+  body {
+    @apply bg-ink text-paper font-body;
+    background:
+      radial-gradient(60rem 60rem at 15% -10%, rgba(201,169,110,0.08), transparent 60%),
+      radial-gradient(50rem 50rem at 110% 10%, rgba(169,152,174,0.06), transparent 55%),
+      #0b0a09;
+    background-attachment: fixed;
+  }
+
+  h1, h2, h3 {
+    @apply font-display font-normal tracking-tight;
+  }
+
+  ::selection {
+    background: rgba(201,169,110,0.28);
+    color: #f4efe4;
+  }
+
+  /* Slim, warm scrollbar */
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(201,169,110,0.25);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(201,169,110,0.4); background-clip: padding-box; }
 }
 
 @layer components {
-  .scanline {
-    @apply pointer-events-none fixed inset-0 opacity-10 z-50 overflow-hidden;
-    background: linear-gradient(
-      to bottom,
-      rgba(10, 255, 255, 0) 0%,
-      rgba(10, 255, 255, 0.2) 10%,
-      rgba(10, 255, 255, 0.4) 50%,
-      rgba(10, 255, 255, 0.2) 90%,
-      rgba(10, 255, 255, 0) 100%
-    );
-    height: 10px;
-    animation: scanline 8s linear infinite;
+  /* ---- Ambient backdrop, replaces the old scanline ---- */
+  .ambient-field {
+    @apply pointer-events-none fixed inset-0 -z-10 overflow-hidden;
+  }
+  .ambient-field::before,
+  .ambient-field::after {
+    content: '';
+    position: absolute;
+    width: 42rem;
+    height: 42rem;
+    border-radius: 999px;
+    filter: blur(120px);
+    opacity: 0.16;
+  }
+  .ambient-field::before {
+    top: -10rem;
+    left: -8rem;
+    background: #c9a96e;
+    animation: drift 22s ease-in-out infinite;
+  }
+  .ambient-field::after {
+    bottom: -14rem;
+    right: -10rem;
+    background: #a998ae;
+    animation: drift 26s ease-in-out infinite reverse;
   }
 
+  /* ---- Glass panel — replaces the old animated neon border ---- */
   .cyberpunk-border {
-    @apply relative border border-cyber-blue p-px overflow-hidden;
+    @apply relative rounded-2xl border border-gold/[0.14] overflow-hidden;
+    background: linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015));
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    box-shadow: 0 1px 0 0 rgba(255,255,255,0.04) inset, 0 20px 60px -28px rgba(0,0,0,0.65);
+  }
+  .cyberpunk-border::after { content: none; }
+  .cyberpunk-border::before { content: none; }
+  .cyberpunk-border > * { @apply relative z-10; }
+
+  /* Panels nested inside .cyberpunk-border no longer need their own fill */
+  .cyberpunk-border > .bg-cyber-dark {
+    background: transparent !important;
   }
 
-  .cyberpunk-border::before {
-    content: '';
-    @apply absolute inset-0 bg-gradient-to-r from-cyber-blue via-cyber-purple to-cyber-green;
-    animation: border-glow 3s linear infinite;
-  }
-
-  .cyberpunk-border::after {
-    content: '';
-    @apply absolute inset-px bg-cyber-black;
-  }
-
-  .cyberpunk-border > * {
-    @apply relative z-10;
-  }
-
+  /* ---- Buttons ---- */
   .cyberpunk-button {
-    @apply bg-cyber-dark border border-cyber-blue text-cyber-blue font-cyber py-2 px-4 relative 
-           overflow-hidden transition-all duration-300 hover:bg-cyber-blue hover:text-cyber-black
-           focus:outline-none focus:ring-2 focus:ring-cyber-purple;
+    @apply relative inline-flex items-center justify-center gap-2 rounded-lg
+           border border-gold/30 bg-white/[0.02] px-5 py-2.5
+           font-body text-[0.7rem] font-medium uppercase tracking-[0.14em] text-gold-soft
+           transition-all duration-300 ease-out
+           hover:border-gold/70 hover:bg-gold/10 hover:text-paper
+           focus:outline-none focus-visible:ring-1 focus-visible:ring-gold/70 focus-visible:ring-offset-2 focus-visible:ring-offset-ink
+           active:scale-[0.98]
+           disabled:opacity-40 disabled:pointer-events-none disabled:hover:bg-transparent;
+  }
+  .cyberpunk-button.bg-cyber-dark {
+    @apply border-gold bg-gold/[0.14] text-paper;
   }
 
-  .cyberpunk-button::before {
-    content: '';
-    @apply absolute inset-0 bg-cyber-blue opacity-0 transition-opacity duration-300;
+  /* Primary call-to-action variant */
+  .btn-primary {
+    @apply relative inline-flex items-center justify-center gap-2 rounded-lg
+           bg-gold px-6 py-2.5 font-body text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-ink
+           transition-all duration-300 ease-out
+           hover:bg-gold-soft hover:shadow-glow-gold
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 focus-visible:ring-offset-ink
+           active:scale-[0.98]
+           disabled:opacity-40 disabled:pointer-events-none;
   }
 
-  .cyberpunk-button:hover::before {
-    @apply opacity-20;
-  }
-
+  /* ---- Inputs ---- */
   .cyber-input {
-    @apply bg-cyber-dark border border-cyber-blue text-white font-cyber py-2 px-4 w-full
-           focus:outline-none focus:ring-2 focus:ring-cyber-purple;
+    @apply w-full rounded-lg border border-gold/[0.16] bg-white/[0.025] px-4 py-2.5
+           font-body text-[0.95rem] text-paper placeholder:text-paper-dim/70
+           transition-colors duration-200
+           focus:outline-none focus:border-gold/60 focus:bg-white/[0.04];
   }
 
+  /* ---- Algorithm selector cards ---- */
   .algo-selector {
-    @apply p-3 border border-transparent transition-all duration-300 cursor-pointer;
+    @apply relative rounded-xl border border-gold/[0.10] bg-white/[0.015] p-4
+           transition-all duration-300 ease-out cursor-pointer;
   }
-  
   .algo-selector.active {
-    @apply border-cyber-purple bg-cyber-dark;
+    @apply border-gold/70 bg-gold/[0.08];
+    box-shadow: 0 0 0 1px rgba(201,169,110,0.25), 0 12px 28px -18px rgba(201,169,110,0.5);
   }
-  
   .algo-selector:hover:not(.active) {
-    @apply border-cyber-blue bg-opacity-20 bg-cyber-dark;
+    @apply border-gold/35 bg-white/[0.03];
   }
 
-  @keyframes border-glow {
-    0%, 100% {
-      opacity: 0.6;
-    }
-    50% {
-      opacity: 0.3;
-    }
+  /* Small gold label used for eyebrow / section kickers */
+  .label-gold {
+    @apply font-body text-[0.68rem] font-medium uppercase tracking-[0.22em] text-gold-dim;
+  }
+
+  .glass-chip {
+    @apply inline-flex items-center gap-2 rounded-full border border-gold/20 bg-white/[0.03]
+           px-3.5 py-1.5 font-body text-[0.68rem] uppercase tracking-[0.14em] text-paper-dim;
   }
 }
