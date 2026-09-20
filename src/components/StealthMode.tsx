@@ -1,6 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Eye, EyeOff, Copy, RefreshCw, Shield, Key, Hash, Download, Settings, Lock, Zap, Database, Globe, FileText, Save } from 'lucide-react';
 
+// Single source of truth for the app version, reused for settings export
+// (see exportSettings below) and displayed in the Footer.
+export const APP_VERSION = '3.0.0';
+
 interface StealthModeProps {
   setIsStealthMode: (isStealthMode: boolean) => void;
 }
@@ -358,7 +362,7 @@ const StealthMode: React.FC<StealthModeProps> = ({ setIsStealthMode }) => {
 
   const exportSettings = () => {
     const settings = {
-      version: '2.0.0',
+      version: APP_VERSION,
       exported: new Date().toISOString(),
       options: options,
       tokenType: tokenType

@@ -8,7 +8,7 @@
 ## ⚙️ Présentation
 
 **BlackBox** est une application web de chiffrement multi-algorithmes pensée pour la sécurité et la discrétion.  
-Tu peux chiffrer tes données avec des standards éprouvés, mais aussi avec un algorithme **custom** exclusif, ou bientôt en post-quantum (Kyber en développement).
+Tu peux chiffrer tes données avec des standards éprouvés, mais aussi avec un algorithme **custom** exclusif, ou en post-quantum avec ML-KEM-768 (Kyber, FIPS 203).
 
 *[English version here](./EN-README.md)*
 
@@ -36,7 +36,7 @@ npm run build
 
 ## 🚀 Fonctionnalités clés
 
-- 🎛️ Choix entre AES-256-GCM, ChaCha20-Poly1305, algorithme custom, et Kyber (en cours)  
+- 🎛️ Choix entre AES-256-GCM, ChaCha20-Poly1305, algorithme custom, et ML-KEM-768 (Kyber, post-quantique)  
 - 🔑 Clés dérivées avec PBKDF2, salts aléatoires, et stretching fort  
 - 🕵️‍♂️ Double couche de chiffrement dans l'algorithme custom, avec obfuscation avancée  
 - 🔒 Intégrité des données garantie par HMAC-SHA256  
@@ -170,7 +170,7 @@ L'algorithme custom de BlackBox.js est une construction hybride à plusieurs cou
 ## ⚠️ Limitations actuelles
 
 - Le mode stealth est actuellement en développement.  
-- L'algorithme Kyber est pour l'instant simulé, implémentation réelle à venir.
+- L'algorithme Kyber utilise désormais une véritable implémentation ML-KEM-768 (FIPS 203) via la librairie `mlkem`, combinée à AES-256-GCM pour chiffrer le message avec le secret encapsulé.
 
 ---
 
@@ -187,7 +187,7 @@ L'algorithme custom de BlackBox.js est une construction hybride à plusieurs cou
 
 ## 🤖 Contributions & Feedback
 
-Open source, en constante évolution. Toute aide pour finaliser Kyber ou améliorer le mode stealth sera bienvenue.  
+Open source, en constante évolution. Toute aide pour améliorer le mode stealth ou étendre le support post-quantique sera bienvenue.  
 Contacte-moi pour partager tes idées ou questions.
 
 ---

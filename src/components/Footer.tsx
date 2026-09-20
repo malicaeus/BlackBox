@@ -1,5 +1,6 @@
 import React from 'react';
 import { Github, ShieldCheck } from 'lucide-react';
+import { APP_VERSION } from './StealthMode';
 
 const Footer: React.FC = () => {
   return (
@@ -12,7 +13,7 @@ const Footer: React.FC = () => {
 
         <div className="flex items-center gap-6">
           <a
-            href="#"
+            href="https://github.com/malicaeus/BlackBox"
             className="flex items-center gap-1.5 text-paper-dim hover:text-gold transition-colors duration-300 font-body text-xs uppercase tracking-[0.14em]"
           >
             <Github className="w-4 h-4" />
@@ -20,6 +21,9 @@ const Footer: React.FC = () => {
           </a>
           <span className="text-paper-dim/60 font-body text-xs uppercase tracking-[0.14em]">
             100&nbsp;% côté client
+          </span>
+          <span className="text-paper-dim/60 font-body text-xs uppercase tracking-[0.14em]">
+            v{APP_VERSION}
           </span>
         </div>
       </div>

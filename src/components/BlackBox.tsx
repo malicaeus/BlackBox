@@ -19,9 +19,9 @@ const algorithmInfo: Record<Algorithm, { label: string; description: string; sta
     quantum: 'Faible',
   },
   kyber: {
-    label: 'Kyber (simulation)',
-    description: "Mécanisme d'encapsulation de clé post-quantique, fondé sur des réseaux euclidiens réputés résistants aux attaques quantiques.",
-    status: 'Expérimental',
+    label: 'ML-KEM-768 (Kyber, FIPS 203)',
+    description: "Mécanisme d'encapsulation de clé post-quantique, fondé sur des réseaux euclidiens réputés résistants aux attaques quantiques. Le secret encapsulé chiffre ensuite le message en AES-256-GCM.",
+    status: 'Actif',
     quantum: 'Élevée',
   },
   custom: {

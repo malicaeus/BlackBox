@@ -1,7 +1,7 @@
 import { Algorithm, CryptoResult } from '../../types/crypto';
 import * as aes from './aes';
 import * as chacha from './chacha';
-import * as kyber from './kyber_sim';
+import * as kyber from './kyber';
 import * as custom from './custom_algo';
 
 export const encrypt = async (

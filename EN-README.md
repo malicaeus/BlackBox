@@ -8,7 +8,7 @@
 ## ⚙️ Overview
 
 **BlackBox** is a multi-algorithm encryption web application designed for security and discretion.  
-You can encrypt your data with proven standards, but also with an exclusive **custom** algorithm, or soon with post-quantum (Kyber in development).
+You can encrypt your data with proven standards, but also with an exclusive **custom** algorithm, or with post-quantum ML-KEM-768 (Kyber, FIPS 203).
 
 *[Version française ici](./README.md)*
 
@@ -36,7 +36,7 @@ npm run build
 
 ## 🚀 Key Features
 
-- 🎛️ Choice between AES-256-GCM, ChaCha20-Poly1305, custom algorithm, and Kyber (in progress)  
+- 🎛️ Choice between AES-256-GCM, ChaCha20-Poly1305, custom algorithm, and ML-KEM-768 (Kyber, post-quantum)  
 - 🔑 Keys derived with PBKDF2, random salts, and strong stretching  
 - 🕵️‍♂️ Double encryption layer in custom algorithm, with advanced obfuscation  
 - 🔒 Data integrity guaranteed by HMAC-SHA256  
@@ -170,7 +170,7 @@ BlackBox.js's custom algorithm is a multi-layered hybrid construction, designed 
 ## ⚠️ Current Limitations
 
 - Stealth mode is currently in development.  
-- Kyber algorithm is currently simulated, real implementation coming soon.
+- The Kyber algorithm now uses a real ML-KEM-768 (FIPS 203) implementation via the `mlkem` library, combined with AES-256-GCM to encrypt the message with the encapsulated secret.
 
 ---
 
@@ -187,7 +187,7 @@ BlackBox.js's custom algorithm is a multi-layered hybrid construction, designed 
 
 ## 🤖 Contributions & Feedback
 
-Open source, constantly evolving. Any help to finalize Kyber or improve stealth mode will be welcome.  
+Open source, constantly evolving. Any help improving stealth mode or extending post-quantum support will be welcome.  
 Contact me to share your ideas or questions.
 
 ---
